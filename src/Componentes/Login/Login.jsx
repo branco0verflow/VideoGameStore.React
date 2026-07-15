@@ -90,7 +90,7 @@ const Login = () => {
       {/* Panel derecho — video */}
       <div className="md:block md:w-1/2 relative">
         <video
-          src="/video1.mp4"
+          src="/Video1.mp4"
           autoPlay
           loop
           muted
