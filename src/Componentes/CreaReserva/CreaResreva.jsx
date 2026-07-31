@@ -8,6 +8,41 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { FaUser, FaCalendarAlt, FaClock, FaCut } from "react-icons/fa";
 
+const obtenerFechaLocal = (fecha = new Date()) => {
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+
+  return `${anio}-${mes}-${dia}`;
+};
+
+const filtrarHorariosPasados = (listaHorarios, fechaReserva) => {
+  const ahora = new Date();
+  const fechaDeHoy = obtenerFechaLocal(ahora);
+
+  // Si la reserva es para otro día, mostramos todos los horarios.
+  if (fechaReserva !== fechaDeHoy) {
+    return listaHorarios;
+  }
+
+  // Si la reserva es para hoy, mostramos solamente horarios futuros.
+  return listaHorarios.filter((horario) => {
+    const [hora, minutos] = horario.split(":").map(Number);
+
+    const fechaDelTurno = new Date(
+      ahora.getFullYear(),
+      ahora.getMonth(),
+      ahora.getDate(),
+      hora,
+      minutos,
+      0,
+      0
+    );
+
+    return fechaDelTurno > ahora;
+  });
+};
+
 const FormularioReserva = () => {
   const { usuario } = useUsuario();
   const navigate = useNavigate();
@@ -25,19 +60,48 @@ const FormularioReserva = () => {
   const [loadingHorarios, setLoadingHorarios] = useState(false);
   const [error, setError] = useState("");
 
+
+  
+
   useEffect(() => { if (socios.length > 0) setSocioSeleccionado(socios[0].id); }, [socios]);
   useEffect(() => { fetch("https://albo-barber.onrender.com/tipos-de-corte").then(r=>r.json()).then(setTipoDeCorte).catch(()=>setError("Error al cargar tipos de corte")); }, []);
   useEffect(() => { fetch("https://albo-barber.onrender.com/api/socios").then(r=>r.json()).then(setSocios).catch(()=>{setError("Error al cargar socios");setLoading(false);}); }, []);
 
   useEffect(() => {
-    if (!socioSeleccionado || !fechaSeleccionada) return;
-    setLoadingHorarios(true);
-    setHorarios([]);
-    const [anio, mes, dia] = fechaSeleccionada.split("-");
-    fetch(`https://albo-barber.onrender.com/reservas/horarios-disponibles/${socioSeleccionado}?anio=${anio}&mes=${mes}&dia=${dia}`)
-      .then(r=>r.json()).then(setHorarios).catch(()=>setError("Error al cargar horarios"))
-      .finally(()=>setLoadingHorarios(false));
-  }, [socioSeleccionado, fechaSeleccionada]);
+  if (!socioSeleccionado || !fechaSeleccionada) return;
+
+  setLoadingHorarios(true);
+  setHorarios([]);
+  setHorarioSeleccionado("");
+
+  const [anio, mes, dia] = fechaSeleccionada.split("-");
+
+  fetch(
+    `https://albo-barber.onrender.com/reservas/horarios-disponibles/${socioSeleccionado}?anio=${anio}&mes=${mes}&dia=${dia}`
+  )
+    .then((respuesta) => {
+      if (!respuesta.ok) {
+        throw new Error("Error al obtener los horarios");
+      }
+
+      return respuesta.json();
+    })
+    .then((horariosRecibidos) => {
+      const horariosDisponibles = filtrarHorariosPasados(
+        horariosRecibidos,
+        fechaSeleccionada
+      );
+
+      setHorarios(horariosDisponibles);
+    })
+    .catch(() => {
+      setError("Error al cargar horarios");
+      setHorarios([]);
+    })
+    .finally(() => {
+      setLoadingHorarios(false);
+    });
+}, [socioSeleccionado, fechaSeleccionada]);
 
   useEffect(() => { window.scrollTo(0, 0); }, [paso]);
 
@@ -167,7 +231,7 @@ const FormularioReserva = () => {
             </div>
           )}
 
-          {/* ── PASO 2: Horario + Corte ── */}
+          {/* ── PASO 2: Horario + Corte 1 ── */}
           {paso === 2 && (
             <div>
               <h2 className="font-oswald font-semibold text-2xl text-white mb-1">Detalles</h2>
